@@ -1,11 +1,19 @@
 export const API_URL = 'https://invoiceflow-2-bocs.onrender.com';
 
+import { getToken, notifyUnauthorized } from './session';
+
 export async function api<T = any>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getToken();
   const res = await fetch(API_URL + path, {
     ...options,
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {}),
+    },
   });
   const data: any = await res.json().catch(() => ({}));
+  if (res.status === 401 && token) notifyUnauthorized(); // expired token: back to login
   if (!res.ok) {
     const msg = Array.isArray(data.message) ? data.message.join(', ') : data.message;
     throw new Error(msg || `Request failed (${res.status})`);
